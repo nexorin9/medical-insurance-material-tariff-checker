@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医保耗材计费-报销口径差比对报告 - {{ report_date }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        .report-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .stat-card .number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-card .label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+        .stat-card.loss .number {
+            color: #dc3545;
+        }
+        .stat-card.matched .number {
+            color: #198754;
+        }
+        .stat-card.provincial .number {
+            color: #fd7e14;
+        }
+        .filter-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .table-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .diff-table {
+            font-size: 0.85rem;
+        }
+        .diff-table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .diff-type-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+        .diff-type-exact { background-color: #d1e7dd; color: #0f5132; }
+        .diff-type-name { background-color: #fff3cd; color: #664d03; }
+        .diff-type-price { background-color: #f8d7da; color: #842029; }
+        .diff-type-missing { background-color: #e2e3e5; color: #41464b; }
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 20px;
+        }
+        .bar-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .bar-label {
+            width: 80px;
+            font-size: 0.8rem;
+            text-align: right;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .bar-container {
+            flex: 1;
+            height: 24px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .bar-value {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            font-size: 0.75rem;
+            color: white;
+            font-weight: 500;
+            min-width: 40px;
+        }
+        .bar-value.loss-bar {
+            background: linear-gradient(90deg, #dc3545 0%, #ff6b6b 100%);
+        }
+        .chart-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .footer-note {
+            text-align: center;
+            color: #6c757d;
+            font-size: 0.85rem;
+            margin-top: 30px;
+            padding: 15px;
+            border-top: 1px solid #dee2e6;
+        }
+        .summary-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .summary-item {
+            background: #f8f9fa;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+        }
+        .summary-item strong {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- 报告标题 -->
+        <div class="report-header">
+            <h2>医保耗材计费-报销口径差比对报告</h2>
+            <p class="mb-0">比对日期：{{ report_date }}</p>
+            <div class="summary-row mt-3">
+                <div class="summary-item">省份目录：<strong>{{ province }}</strong></div>
+                <div class="summary-item">总记录数：<strong>{{ total_count }}</strong></div>
+                <div class="summary-item">HIS数据集：<strong>{{ his_count }}</strong></div>
+                <div class="summary-item">目录数据集：<strong>{{ catalog_count }}</strong></div>
+            </div>
+        </div>
+
+        <!-- 统计摘要卡片 -->
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="number">{{ total_count }}</div>
+                    <div class="label">总记录数</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card matched">
+                    <div class="number">{{ matched_count }}</div>
+                    <div class="label">匹配数（精确+模糊）</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="number">{{ diff_count }}</div>
+                    <div class="label">差异数</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card loss">
+                    <div class="number">¥{{ "%.2f"|format(total_loss) }}</div>
+                    <div class="label">估算总损失</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-3">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="number">{{ precise_match_count }}</div>
+                    <div class="label">精确匹配数</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="number">{{ fuzzy_match_count }}</div>
+                    <div class="label">模糊匹配数</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="number">{{ unmatched_count }}</div>
+                    <div class="label">完全无法匹配数</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 国家目录/省级增补目录匹配统计 -->
+        {% if national_match_count > 0 or provincial_match_count > 0 %}
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="stat-card">
+                    <div class="number">{{ national_match_count }}</div>
+                    <div class="label">国家目录匹配</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="stat-card">
+                    <div class="number provincial">{{ provincial_match_count }}</div>
+                    <div class="label">省级增补目录匹配</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 科室损失分布图 -->
+        <div class="chart-section">
+            <div class="chart-title">科室损失分布（Top 10）</div>
+            <div class="bar-chart">
+                {% for dept in dept_stats %}
+                <div class="bar-item">
+                    <div class="bar-label" title="{{ dept.科室 }}">{{ dept.科室 }}</div>
+                    <div class="bar-container">
+                        <div class="bar-value loss-bar" style="width: {{ dept.percentage }}%">{{ "¥%.0f"|format(dept.损失金额) }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% if not dept_stats %}
+                <div class="text-muted text-center py-3">暂无科室损失数据</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 差异明细表格（可按口径差类型筛选） -->
+        <div class="table-section">
+            <div class="filter-section">
+                <h5 class="mb-3">差异明细</h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">按口径差类型筛选：</label>
+                        <select class="form-select" id="diffTypeFilter" onchange="filterTable()">
+                            <option value="all">全部</option>
+                            <option value="精确匹配差异">精确匹配差异</option>
+                            <option value="名称近似差异">名称近似差异</option>
+                            <option value="价格差异">价格差异</option>
+                            <option value="完全缺失">完全缺失</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover diff-table" id="diffTable">
+                    <thead>
+                        <tr>
+                            <th>计费流水号</th>
+                            <th>患者ID</th>
+                            <th>科室</th>
+                            <th>耗材名称</th>
+                            <th>规格型号</th>
+                            <th>HIS金额</th>
+                            <th>目录参考价</th>
+                            <th>差异金额</th>
+                            <th>口径差类型</th>
+                            <th>匹配来源</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in diff_rows %}
+                        <tr data-diff-type="{{ row.口径差类型 }}">
+                            <td>{{ row.计费流水号 }}</td>
+                            <td>{{ row.患者ID }}</td>
+                            <td>{{ row.科室 }}</td>
+                            <td>{{ row.耗材名称 }}</td>
+                            <td>{{ row.规格型号 }}</td>
+                            <td>¥{{ "%.2f"|format(row.HIS金额) if row.HIS金额 else '-' }}</td>
+                            <td>{{ "¥%.2f"|format(row.目录参考价) if row.目录参考价 else '-' }}</td>
+                            <td>
+                                {% if row.差异金额 %}
+                                    {% if row.差异金额 > 0 %}
+                                        <span class="text-danger">+¥{{ "%.2f"|format(row.差异金额) }}</span>
+                                    {% elif row.差异金额 < 0 %}
+                                        <span class="text-success">¥{{ "%.2f"|format(row.差异金额) }}</span>
+                                    {% else %}
+                                        ¥0.00
+                                    {% endif %}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if row.口径差类型 == '完全匹配' %}
+                                    <span class="diff-type-badge diff-type-exact">{{ row.口径差类型 }}</span>
+                                {% elif row.口径差类型 == '名称近似差异' %}
+                                    <span class="diff-type-badge diff-type-name">{{ row.口径差类型 }}</span>
+                                {% elif row.口径差类型 == '价格差异' %}
+                                    <span class="diff-type-badge diff-type-price">{{ row.口径差类型 }}</span>
+                                {% else %}
+                                    <span class="diff-type-badge diff-type-missing">{{ row.口径差类型 }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.匹配来源 }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% if not diff_rows %}
+                        <tr>
+                            <td colspan="10" class="text-center py-4 text-muted">暂无差异数据</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="text-muted small mt-2">
+                共 <span id="filteredCount">{{ diff_rows|length }}</span> 条差异记录
+            </div>
+        </div>
+
+        <!-- 口径差类型说明 -->
+        <div class="table-section mt-4">
+            <h5 class="mb-3">口径差类型说明</h5>
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="diff-type-badge diff-type-exact d-inline-block mb-2">完全匹配</div>
+                    <p class="small text-muted">HIS计费与医保目录完全一致，无需处理</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="diff-type-badge diff-type-name d-inline-block mb-2">名称近似差异</div>
+                    <p class="small text-muted">医保编码一致，但名称/规格存在细微差异</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="diff-type-badge diff-type-price d-inline-block mb-2">价格差异</div>
+                    <p class="small text-muted">名称和医保编码一致，但计费价格与目录参考价不一致</p>
+                </div>
+                <div class="col-md-3">
+                    <div class="diff-type-badge diff-type-missing d-inline-block mb-2">完全缺失</div>
+                    <p class="small text-muted">HIS有计费记录但医保目录无对应编码</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部说明 -->
+        <div class="footer-note">
+            <p class="mb-0">本报告仅供内部参考，申诉须以医保局官方回复为准</p>
+            <p class="mb-0 mt-2">医保耗材计费-报销口径差自动比对台 | 生成时间：{{ report_date }}</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function filterTable() {
+            const filterValue = document.getElementById('diffTypeFilter').value;
+            const table = document.getElementById('diffTable');
+            const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+            let visibleCount = 0;
+
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const diffType = row.getAttribute('data-diff-type');
+                if (diffType === null) continue;
+
+                if (filterValue === 'all' || diffType === filterValue) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            }
+
+            document.getElementById('filteredCount').textContent = visibleCount;
+        }
+    </script>
+</body>
+</html>
